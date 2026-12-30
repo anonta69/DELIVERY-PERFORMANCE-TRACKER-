@@ -1,0 +1,212 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>My Delivery Performance</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fa;color:#182235;font-family:Arial,sans-serif}
+header{background:#111c30;color:white;padding:24px 18px 30px;border-radius:0 0 22px 22px}
+header h2{margin:0 0 7px;font-size:23px}
+header p{margin:0;color:#b9c5d8;font-size:13px}
+main{padding:16px;max-width:650px;margin:auto}
+.card{background:white;border:1px solid #e4e9f0;border-radius:15px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #15243b08}
+.eyebrow{font-size:12px;color:#718096;font-weight:bold;letter-spacing:.5px}
+.big{font-size:32px;font-weight:800;color:#168653;margin:9px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{font-size:23px;font-weight:bold;margin-top:8px}
+small{color:#788598}
+label{display:block;font-size:13px;font-weight:bold;margin:12px 0 6px}
+input{width:100%;padding:12px;border:1px solid #d9e1eb;border-radius:9px;font-size:16px;background:#fff;color:#172033}
+button{border:0;border-radius:9px;padding:12px 15px;font-weight:bold;font-size:14px;cursor:pointer}
+.primary{background:#168653;color:white;width:100%;margin-top:16px}
+.secondary{background:#eaf1fa;color:#253c5d}
+.danger{background:#fff0ef;color:#c43d36}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.entry{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #edf0f4;padding:12px 0}
+.entry:last-child{border:0}
+.entry strong{display:block;margin-bottom:5px}
+.entry small{font-size:12px}
+.amount{font-weight:bold;color:#168653;text-align:right}
+.empty{text-align:center;color:#8792a3;padding:20px 0}
+footer{text-align:center;color:#8b96a5;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<h2>Delivery Performance</h2>
+<p>MY PERSONAL DELIVERY TRACKER</p>
+</header>
+<main>
+<div class="card">
+<div class="eyebrow">TOTAL DELIVERY EARNINGS</div>
+<div class="big" id="deliveryTotal">৳0</div>
+<small id="period">Monthly cycle</small>
+</div>
+
+<div class="grid">
+<div class="card">
+<div class="eyebrow">TOTAL SALARY</div>
+<div class="stat" id="salary">৳3,000</div>
+<small>Fixed + delivery earnings</small>
+</div>
+<div class="card">
+<div class="eyebrow">TOTAL PARCELS</div>
+<div class="stat" id="parcels">0</div>
+<small>This salary cycle</small>
+</div>
+<div class="card">
+<div class="eyebrow">PRESENT DAYS</div>
+<div class="stat" id="present">0</div>
+<small>Recorded working days</small>
+</div>
+<div class="card">
+<div class="eyebrow">ABSENT DAYS</div>
+<div class="stat" id="absent">0</div>
+<small>Zero-delivery days</small>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin:0">Daily Entry</h3>
+<label for="date">Delivery Date</label>
+<input type="date" id="date">
+<label for="count">Number of Delivered Parcels</label>
+<input type="number" id="count" min="0" step="1" placeholder="Enter parcel count">
+<button class="primary" onclick="saveEntry()">SAVE DAILY RECORD</button>
+<p id="message" style="font-size:12px;color:#168653"></p>
+</div>
+
+<div class="card">
+<h3 style="margin:0 0 12px">Salary Breakdown</h3>
+<div class="entry"><span>Fixed Monthly Salary</span><strong>৳3,000</strong></div>
+<div class="entry"><span>Delivery Earnings</span><strong id="breakDelivery">৳0</strong></div>
+<div class="entry"><strong>Total Estimated Salary</strong><strong class="amount" id="breakTotal">৳3,000</strong></div>
+</div>
+
+<div class="card">
+<h3 style="margin:0 0 5px">Daily Records</h3>
+<small>Records from the current 26–25 salary cycle</small>
+<div id="records"></div>
+<div class="actions">
+<button class="secondary" onclick="exportCSV()">EXPORT CSV</button>
+<button class="danger" onclick="clearData()">CLEAR ALL DATA</button>
+</div>
+</div>
+</main>
+<footer>MY PERSONAL DELIVERY TRACKER · Data saved on this device</footer>
+
+<script>
+const FIXED = 3000;
+const STORAGE = "my_delivery_tracker_v1";
+let data = JSON.parse(localStorage.getItem(STORAGE) || "{}");
+
+const $ = id => document.getElementById(id);
+const money = n => "৳" + Math.round(n).toLocaleString("en-US");
+
+function rate(n){
+ if(n >= 50) return 35;
+ if(n >= 40) return 33;
+ if(n >= 30) return 31;
+ if(n >= 25) return 27;
+ if(n >= 1) return 23;
+ return 0;
+}
+function earnings(n){return n * rate(n)}
+function cycle(date){
+ const d = new Date(date + "T12:00:00");
+ let start = new Date(d.getFullYear(),d.getMonth(),26);
+ if(d.getDate() < 26) start = new Date(d.getFullYear(),d.getMonth()-1,26);
+ const end = new Date(start.getFullYear(),start.getMonth()+1,25);
+ const fmt = x => x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
+ return {start:fmt(start),end:fmt(end)};
+}
+function currentCycle(){
+ return cycle(new Date().toLocaleDateString("en-CA"));
+}
+function records(){
+ const c=currentCycle();
+ return Object.keys(data).filter(d=>d>=c.start && d<=c.end)
+ .sort((a,b)=>b.localeCompare(a));
+}
+function saveEntry(){
+ const date=$("date").value;
+ const raw=$("count").value;
+ if(!date || raw===""){ $("message").textContent="Please enter date and parcel count.";return;}
+ const n=Number(raw);
+ if(!Number.isInteger(n)||n<0){$("message").textContent="Enter a valid parcel count.";return;}
+ data[date]=n;
+ localStorage.setItem(STORAGE,JSON.stringify(data));
+ $("message").textContent="Record saved successfully!";
+ $("count").value="";
+ render();
+}
+function editEntry(date){
+ $("date").value=date;
+ $("count").value=data[date];
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteEntry(date){
+ if(confirm("Delete this daily record?")){
+ delete data[date];
+ localStorage.setItem(STORAGE,JSON.stringify(data));
+ render();
+ }
+}
+function render(){
+ const c=currentCycle();
+ const dates=records();
+ let total=0,parcels=0,present=0,absent=0;
+ dates.forEach(d=>{
+  const n=data[d];
+  parcels+=n;
+  total+=earnings(n);
+  if(n>0)present++;else absent++;
+ });
+ $("deliveryTotal").textContent=money(total);
+ $("salary").textContent=money(FIXED+total);
+ $("parcels").textContent=parcels.toLocaleString();
+ $("present").textContent=present;
+ $("absent").textContent=absent;
+ $("breakDelivery").textContent=money(total);
+ $("breakTotal").textContent=money(FIXED+total);
+ $("period").textContent=c.start+" to "+c.end;
+ $("records").innerHTML=dates.length?dates.map(d=>`
+ <div class="entry">
+  <div><strong>${d}</strong><small>${data[d]} parcels · ৳${rate(data[d])}/parcel · ${data[d]>0?"PRESENT":"ABSENT"}</small></div>
+  <div><div class="amount">${money(earnings(data[d]))}</div>
+  <div class="actions">
+   <button class="secondary" onclick="editEntry('${d}')">EDIT</button>
+   <button class="danger" onclick="deleteEntry('${d}')">DELETE</button>
+  </div></div>
+ </div>`).join(""):'<div class="empty">No daily records yet.</div>';
+}
+function exportCSV(){
+ const rows=[["Date","Parcels","Rate","Delivery Earnings","Attendance"]];
+ records().reverse().forEach(d=>{
+  const n=data[d];
+  rows.push([d,n,rate(n),earnings(n),n>0?"PRESENT":"ABSENT"]);
+ });
+ const csv=rows.map(r=>r.join(",")).join("\n");
+ const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="delivery-performance.csv";
+ a.click();
+ URL.revokeObjectURL(a.href);
+}
+function clearData(){
+ if(confirm("Delete ALL saved records from this device?")){
+  data={};
+  localStorage.setItem(STORAGE,JSON.stringify(data));
+  render();
+ }
+}
+$("date").value=new Date().toLocaleDateString("en-CA");
+render();
+</script>
+</body>
+</html>
